@@ -1,0 +1,39 @@
+name: Daily Stock Scan
+
+on:
+  schedule:
+    # Runs at 4:00 AM UTC = 9:30 AM IST, after NSE has opened and prior day's
+    # data is fully settled. Adjust the cron time if you'd prefer a different hour.
+    - cron: '0 4 * * 1-5'
+  workflow_dispatch: {}   # lets you also trigger it manually from the GitHub Actions tab
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Train model if missing
+        run: |
+          if [ ! -f data/model.pkl ]; then
+            python train_model.py
+          fi
+
+      - name: Run daily scan
+        run: python scan.py
+
+      - name: Commit updated results back to repo
+        run: |
+          git config --global user.name "swing-scanner-bot"
+          git config --global user.email "actions@github.com"
+          git add data/
+          git diff --quiet && git diff --staged --quiet || git commit -m "Daily scan update: $(date +'%Y-%m-%d')"
+          git push
